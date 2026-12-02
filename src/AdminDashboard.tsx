@@ -29,10 +29,24 @@ type Order = {
   createdAt: any;
 };
 
+type ServiceBooking = {
+  id: string;
+  customerName: string;
+  phone: string;
+  address: string;
+  issue: string;
+  preferredDate: string;
+  status: string;
+  createdAt: any;
+};
+
 export default function AdminDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [bookings, setBookings] = useState<ServiceBooking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [serviceLoading, setServiceLoading] = useState(true);
 
+  // Fetch customer orders
   useEffect(() => {
     const q = query(
       collection(db, 'orders'),
@@ -55,6 +69,30 @@ export default function AdminDashboard() {
     return unsubscribe;
   }, []);
 
+  // Fetch service bookings
+  useEffect(() => {
+    const q = query(
+      collection(db, 'serviceBookings'),
+      orderBy('createdAt', 'desc')
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const bookingData = snapshot.docs.map((item) => ({
+        id: item.id,
+        ...item.data(),
+      })) as ServiceBooking[];
+
+      setBookings(bookingData);
+      setServiceLoading(false);
+    }, (error) => {
+      console.error('Service bookings error:', error);
+      setServiceLoading(false);
+    });
+
+    return unsubscribe;
+  }, []);
+
+  // Update order status
   const changeStatus = async (id: string, status: string) => {
     try {
       await updateDoc(doc(db, 'orders', id), { status });
@@ -62,6 +100,17 @@ export default function AdminDashboard() {
     } catch (error) {
       console.error(error);
       alert('Unable to update order status.');
+    }
+  };
+
+  // Update service booking status
+  const changeBookingStatus = async (id: string, status: string) => {
+    try {
+      await updateDoc(doc(db, 'serviceBookings', id), { status });
+      alert('Service booking status updated!');
+    } catch (error) {
+      console.error(error);
+      alert('Unable to update service booking status.');
     }
   };
 
@@ -108,6 +157,11 @@ export default function AdminDashboard() {
             <h2>
               {orders.filter((o) => o.status === 'pending').length}
             </h2>
+          </div>
+
+          <div style={styles.statCard}>
+            <p>Service Requests</p>
+            <h2>{bookings.length}</h2>
           </div>
         </div>
 
@@ -163,6 +217,51 @@ export default function AdminDashboard() {
                     <option value="processing">Processing</option>
                     <option value="shipped">Shipped</option>
                     <option value="delivered">Delivered</option>
+                  </select>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* SERVICE DESK */}
+        <h2 style={{ marginTop: 45 }}>Service Desk</h2>
+
+        {serviceLoading ? (
+          <p>Loading service bookings...</p>
+        ) : bookings.length === 0 ? (
+          <p>No service bookings found.</p>
+        ) : (
+          <div style={styles.orders}>
+            {bookings.map((booking) => (
+              <div key={booking.id} style={styles.orderCard}>
+                <h3>{booking.customerName}</h3>
+
+                <p><strong>Phone:</strong> {booking.phone}</p>
+
+                <p><strong>Address:</strong> {booking.address}</p>
+
+                <p><strong>Issue:</strong> {booking.issue}</p>
+
+                <p>
+                  <strong>Preferred Date:</strong>{' '}
+                  {booking.preferredDate}
+                </p>
+
+                <div style={styles.statusRow}>
+                  <strong>Booking Status:</strong>
+
+                  <select
+                    value={booking.status}
+                    onChange={(e) =>
+                      changeBookingStatus(booking.id, e.target.value)
+                    }
+                    style={styles.select}
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="completed">Completed</option>
+                    <option value="rejected">Rejected</option>
                   </select>
                 </div>
               </div>
